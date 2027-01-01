@@ -52,6 +52,11 @@ class Week extends Mailable
         [$from, $to] = [now()->subWeek()->startOfWeek(), now()->subWeek()->endOfWeek()];
         [$was, $end] = [$from->copy()->subWeek(), $to->copy()->subWeek()];
         $html = '<h1>The week at '.e(config('app.name')).'</h1><p>'.e($from->isoFormat('LL').' to '.$to->isoFormat('LL')).'</p>';
+        $talk = Questions::talk($from, $to);
+        $waits = Questions::waiting(0);
+        if ($talk['many'] || $waits['many']) {
+            $html .= self::lines('Tickets', ['New' => "$talk[many], the week before ".Questions::talk($was, $end)['many'], 'First answer after' => Questions::span($talk['first']), 'Waiting now' => $waits['many'].($waits['late'] ? ", of this $waits[late] too long" : '')]);
+        }
         foreach (Numbers::currencies() as $currency) {
             $n = new Numbers($currency);
             $money = self::money($currency);
@@ -64,13 +69,18 @@ class Week extends Mailable
                 'Not paid yet' => $money($open['sum']).($open['late_many'] ? ', of this '.$money($open['late']).' late' : ''),
                 'Cancelled' => $left['many'] ? $left['many'].', worth '.$money($left['monthly']).' a month' : 'nobody',
             ];
-            $html .= '<h2>'.e($currency).'</h2><table width="100%" cellpadding="0" cellspacing="0">'.implode('', array_map(fn (string $name, string $value): string => '<tr><td style="padding:6px 16px 6px 0;vertical-align:top">'.e($name).'</td><td style="padding:6px 0;vertical-align:top"><strong>'.e($value).'</strong></td></tr>', array_keys($lines), $lines)).'</table>';
+            $html .= self::lines($currency, $lines);
             if ($may) {
                 $html .= '<p>Worth a friendly word:</p><ul>'.implode('', array_map(fn (array $one): string => '<li><strong>'.e($one['name']).'</strong>: '.e(implode(', ', $one['signs'])).'</li>', $may)).'</ul>';
             }
         }
 
         return $html.'<p><a href="'.e(url('/admin/bloxent-insights')).'">All numbers</a></p>';
+    }
+
+    private static function lines(string $name, array $lines): string
+    {
+        return '<h2>'.e($name).'</h2><table width="100%" cellpadding="0" cellspacing="0">'.implode('', array_map(fn (string $name, string $value): string => '<tr><td style="padding:6px 16px 6px 0;vertical-align:top">'.e($name).'</td><td style="padding:6px 0;vertical-align:top"><strong>'.e($value).'</strong></td></tr>', array_keys($lines), $lines)).'</table>';
     }
 
     /** @return callable(float): string */

@@ -17,12 +17,15 @@
 .bxi-days { display: flex; margin-inline-start: 4.75rem; margin-top: .5rem; height: 1rem; } .bxi-days span { flex: 1 1 0; min-width: 0; font-size: .75rem; color: var(--soft); white-space: nowrap; }
 .bxi-list { display: grid; gap: .9rem; margin-top: 1rem; } .bxi-list li > div:first-child { display: flex; justify-content: space-between; gap: 1rem; font-size: .9rem; } .bxi-list b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .bxi-list span:first-child { min-width: 0; overflow-wrap: anywhere; } .bxi-track { height: .5rem; border-radius: 4px; background: var(--track); margin-top: .4rem; } .bxi-track i { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--go); }
 .bxi a { color: var(--go); font-weight: 600; } .bxi a:hover { text-decoration: underline; } .bxi details { margin-top: 1rem; } .bxi summary { cursor: pointer; font-size: .875rem; color: var(--soft); } .bxi table { width: 100%; margin-top: .75rem; font-size: .875rem; font-variant-numeric: tabular-nums; } .bxi th, .bxi td { text-align: start; padding: .35rem 0; border-bottom: 1px solid var(--line); } .bxi :is(th, td):last-child { text-align: end; }
+.bxi-week { display: grid; gap: 3px; margin-top: 1rem; } .bxi-hours { display: grid; grid-template-columns: 2.5rem repeat(24, minmax(0, 1fr)); gap: 3px; align-items: center; } .bxi-hours span, .bxi-hours i { font-size: .75rem; font-style: normal; color: var(--soft); white-space: nowrap; } .bxi-hours b { height: 1.35rem; border-radius: 4px; background: color-mix(in srgb, var(--go) var(--much), var(--track)); } .bxi-hours b:hover { box-shadow: 0 0 0 2px var(--ink); } @media (max-width: 40rem) { .bxi-hours { gap: 1px; } .bxi-week { gap: 2px; } .bxi-hours b { border-radius: 2px; } }
 </style>
 <div class="bxi">
     <div class="bxi-row">
+        <div class="bxi-set" role="group" aria-label="About">@foreach (['money' => 'Money', 'tickets' => 'Tickets'] as $key => $word)<button type="button" class="bxi-key" wire:key="about-{{ $key }}" wire:click="$set('about', '{{ $key }}')" aria-pressed="{{ ($key === 'tickets') === $tickets ? 'true' : 'false' }}">{{ $word }}</button>@endforeach</div>
         <div class="bxi-set" role="group" aria-label="Time">@foreach (\Paymenter\Extensions\Others\BloxentInsights\Admin\Pages\Insights::SPANS as $many => $word)<button type="button" class="bxi-key" wire:click="$set('days', {{ $many }})" aria-pressed="{{ $span === $many ? 'true' : 'false' }}">{{ $word }}</button>@endforeach</div>
-        @if (count($currencies) > 1) <div class="bxi-set" role="group" aria-label="Currency">@foreach ($currencies as $one)<button type="button" class="bxi-key" wire:click="$set('in', '{{ $one }}')" aria-pressed="{{ $currency === $one ? 'true' : 'false' }}">{{ $one }}</button>@endforeach</div> @endif
+        @if (count($currencies) > 1 && ! $tickets) <div class="bxi-set" role="group" aria-label="Currency">@foreach ($currencies as $one)<button type="button" class="bxi-key" wire:click="$set('in', '{{ $one }}')" aria-pressed="{{ $currency === $one ? 'true' : 'false' }}">{{ $one }}</button>@endforeach</div> @endif
     </div>
+    @if ($tickets) @include('bxinsights::tickets') @else
     <div class="bxi-four">
         <div class="bxi-box"><h2>Came in</h2><p class="bxi-num">{{ $money($n['income']) }}</p><p class="bxi-soft">@if ($t = $than($n['income'], $n['income_before']))<span class="{{ $t[1] }}">{{ $t[0] }}</span>@else Nothing in the time before @endif</p></div>
         <div class="bxi-box"><h2>Every month</h2><p class="bxi-num">{{ $money($n['running']['monthly']) }}</p><p class="bxi-soft">From {{ $n['running']['services'] }} running services of {{ $n['running']['people'] }} people.@if ($n['running']['leaving'] > 0) {{ $money($n['running']['leaving']) }} more is cancelled and ends.@endif</p></div>
@@ -57,6 +60,7 @@
     </div>
     @if (count($n['history']) > 1)
     <section class="bxi-box"><h2>Every month, day by day</h2><p class="bxi-soft">Written down each evening since Insights was turned on. Paymenter keeps no history of its own.</p>@include('bxinsights::bars', ['rows' => $n['history'], 'label' => 'Monthly sum'])</section>
+    @endif
     @endif
     <p class="bxi-soft">Counted {{ \Illuminate\Support\Carbon::parse($n['made'])->diffForHumans() }}. Kept for five minutes.</p>
 </div>

@@ -48,6 +48,13 @@ class Numbers
     public function course(Carbon $from, Carbon $to, string $step): array
     {
         $days = $this->payments($from, $to)->selectRaw('date(t.created_at) as day, sum(t.amount - t.refunded_amount) as sum')->groupByRaw('date(t.created_at)')->pluck('sum', 'day');
+
+        return self::steps($days, $from, $to, $step);
+    }
+
+    /** @param Collection<string, mixed> $days day => sum @return list<array{at: string, to: string, sum: float}> */
+    public static function steps(Collection $days, Carbon $from, Carbon $to, string $step): array
+    {
         $start = fn (Carbon $day): string => (match ($step) { 'week' => $day->copy()->startOfWeek(Carbon::MONDAY), 'month' => $day->copy()->startOfMonth(), default => $day->copy() })->toDateString();
         $sums = [];
         for ($day = $from->copy()->startOfDay(); $day <= $to; $day->addDay()) {
@@ -202,8 +209,13 @@ class Numbers
         return DB::table(self::DAYS)->where('currency_code', $this->currency)->where('day', '>=', $from->toDateString())->orderBy('day')->get()->map(fn ($one): array => ['at' => substr((string) $one->day, 0, 10), 'to' => substr((string) $one->day, 0, 10), 'sum' => (float) $one->monthly])->all();
     }
 
-    /** @return array<string, mixed> */
-    public function all(int $days): array
+    public static function step(int $days): string
+    {
+        return $days <= 31 ? 'day' : ($days <= 120 ? 'week' : 'month');
+    }
+
+    /** The time itself and the one before it. @return array{0: Carbon, 1: Carbon, 2: array{0: Carbon, 1: Carbon}} */
+    public static function times(int $days): array
     {
         $to = now();
         $from = today()->subDays($days - 1);
@@ -211,8 +223,16 @@ class Numbers
         // The part of the time before that has passed as well, so that today, half over, is not held against a whole day.
         $before[1] = $before[0]->copy()->addSeconds((int) $from->diffInSeconds($to));
 
+        return [$from, $to, $before];
+    }
+
+    /** @return array<string, mixed> */
+    public function all(int $days): array
+    {
+        [$from, $to, $before] = self::times($days);
+
         return [
-            'income' => $this->income($from, $to), 'income_before' => $this->income(...$before), 'step' => $step = $days <= 31 ? 'day' : ($days <= 120 ? 'week' : 'month'), 'course' => $this->course($from, $to, $step),
+            'income' => $this->income($from, $to), 'income_before' => $this->income(...$before), 'step' => $step = self::step($days), 'course' => $this->course($from, $to, $step),
             'running' => $this->running(), 'ahead' => $this->ahead(), 'open' => $this->open(), 'products' => $this->products($from, $to), 'ways' => $this->ways($from, $to),
             'new' => $this->newcomers($from, $to), 'new_before' => $this->newcomers(...$before), 'left' => $this->left($from, $to), 'left_before' => $this->left(...$before)['many'], 'may' => $this->mayLeave(), 'history' => $this->history($from), 'made' => now()->toIso8601String(),
         ];

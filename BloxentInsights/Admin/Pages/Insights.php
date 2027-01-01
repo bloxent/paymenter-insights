@@ -7,6 +7,7 @@ use Filament\Pages\Page;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\BloxentInsights\Numbers;
+use Paymenter\Extensions\Others\BloxentInsights\Questions;
 use Paymenter\Extensions\Others\BloxentInsights\Week;
 
 class Insights extends Page
@@ -27,6 +28,9 @@ class Insights extends Page
     public int $days = 30;
 
     #[Url]
+    public string $about = 'money';
+
+    #[Url]
     public string $in = '';
 
     public static function canAccess(): bool
@@ -40,16 +44,22 @@ class Insights extends Page
             Action::make('again')->label('Count again')->color('gray')->icon('ri-refresh-line')->action(fn () => Cache::forget($this->key())),
             Action::make('list')->label('Download')->color('gray')->icon('ri-download-line')->action(function () {
                 $n = $this->numbers();
+                [$name, $digits] = $this->tickets() ? ['tickets', 0] : ['came_in_'.$this->currency(), 2];
 
-                return response()->streamDownload(function () use ($n): void {
+                return response()->streamDownload(function () use ($n, $name, $digits): void {
                     $out = fopen('php://output', 'w');
-                    fputcsv($out, ['from', 'to', 'came_in_'.$this->currency()], ';', '"', '');
+                    fputcsv($out, ['from', 'to', $name], ';', '"', '');
                     foreach ($n['course'] as $one) {
-                        fputcsv($out, [$one['at'], $one['to'], number_format($one['sum'], 2, '.', '')], ';', '"', '');
+                        fputcsv($out, [$one['at'], $one['to'], number_format($one['sum'], $digits, '.', '')], ';', '"', '');
                     }
-                }, 'income-'.$this->currency().'-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+                }, ($this->tickets() ? 'tickets' : 'income-'.$this->currency()).'-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
             }),
         ];
+    }
+
+    private function tickets(): bool
+    {
+        return $this->about === 'tickets';
     }
 
     private function span(): int
@@ -66,17 +76,17 @@ class Insights extends Page
 
     private function key(): string
     {
-        return 'bxinsights.'.$this->currency().'.'.$this->span();
+        return 'bxinsights.'.($this->tickets() ? 'tickets'.(Questions::$team ? '+' : '') : $this->currency()).'.'.$this->span();
     }
 
     /** Kept for five minutes: a large shop has much to count. */
     private function numbers(): array
     {
-        return Cache::remember($this->key(), 300, fn (): array => (new Numbers($this->currency()))->all($this->span()));
+        return Cache::remember($this->key(), 300, fn (): array => $this->tickets() ? Questions::all($this->span()) : (new Numbers($this->currency()))->all($this->span()));
     }
 
     protected function getViewData(): array
     {
-        return ['n' => $this->numbers(), 'span' => $this->span(), 'currency' => $this->currency(), 'currencies' => Numbers::currencies(), 'money' => Week::money($this->currency())];
+        return ['n' => $this->numbers(), 'tickets' => $this->tickets(), 'span' => $this->span(), 'currency' => $this->currency(), 'currencies' => Numbers::currencies(), 'money' => Week::money($this->currency())];
     }
 }

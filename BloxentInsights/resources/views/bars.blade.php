@@ -1,6 +1,6 @@
 {{-- One series, one colour. Each column can be reached by hand and by key, and says its day and sum. $rows, $money, $label, $line --}}
 @php
-    $top = max(1, ...array_column($rows, 'sum')); $size = 10 ** floor(log10($top)); $top = ceil($top / $size * 2) / 2 * $size; $count = count($rows);
+    $top = max(1, ...array_column($rows, 'sum')); $size = 10 ** floor(log10($top)); $top = ceil($top / $size * 2) / 2 * $size; if ($whole ?? false) $top = ceil($top / 2) * 2; $count = count($rows);
     $day = fn (string $d, string $as = 'j M') => \Illuminate\Support\Carbon::parse($d)->translatedFormat($as);
     $name = fn (array $one) => $one['at'] === $one['to'] ? $day($one['at'], 'D j M') : $day($one['at']).' to '.$day($one['to'], 'j M Y');
     $every = max(1, (int) ceil($count / 7));
